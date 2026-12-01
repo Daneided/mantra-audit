@@ -1,0 +1,14 @@
+{
+  "name": "mantra",
+  "description": "Free AI visibility (AEO / GEO) skills from Mantra (mantrastudio.tech)",
+  "owner": { "name": "Mantra", "email": "hello@mantrastudio.tech", "url": "https://www.mantrastudio.tech" },
+  "plugins": [
+    {
+      "name": "mantra-audit",
+      "source": "./",
+      "description": "A free AI visibility audit: where ChatGPT, Perplexity, Gemini, Claude and Google AI Overviews name you, who they name instead, what they get wrong, and what to fix first.",
+      "license": "MIT",
+      "homepage": "https://github.com/Daneided/mantra-audit"
+    }
+  ]
+}

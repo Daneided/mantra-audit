@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-01",
+  "mode": "quick",
+  "accuracy": {"score": 4, "of": 5},
+  "findings": [
+    {"tag": "competitor", "title": "Alternatives to Rival L2", "detail": "Arcade Chain named; you absent.", "evidence": "answers/chatgpt/p02.md"},
+    {"tag": "technical", "detail": "<script>alert(1)</script> must be escaped"}
+  ],
+  "recommendations": [
+    {"priority": "P2", "action": "Get listed on DefiLlama chains", "area": "AI citations", "effort": "Medium", "impact": "Medium"},
+    {"priority": "P1", "action": "Build a Northwind vs Rival L2 page", "area": "Content", "effort": "Low", "impact": "High", "evidence": "rival.xyz cited in 2 answers"}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "mantra-audit",
+  "version": "1.0.0",
+  "description": "Mantra Audit: a free AI visibility audit you run with your agent. 50 buyer questions across ChatGPT, Perplexity, Gemini, Claude and Google AI Overviews; who gets named instead of you; what AI gets wrong; the sources it trusts; a P1–P3 fix list and an HTML report. Built for AI, SaaS and web3.",
+  "author": { "name": "Mantra", "email": "hello@mantrastudio.tech", "url": "https://www.mantrastudio.tech" },
+  "homepage": "https://github.com/Daneided/mantra-audit",
+  "repository": "https://github.com/Daneided/mantra-audit",
+  "license": "MIT",
+  "keywords": ["aeo", "geo", "ai-visibility", "seo", "llm", "chatgpt", "perplexity", "web3", "audit"]
+}

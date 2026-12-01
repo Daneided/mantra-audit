@@ -1,0 +1,13 @@
+{
+  "brand": "Northwind",
+  "aliases": ["Northwind Chain"],
+  "domain": "northwind.xyz",
+  "sector": "web3",
+  "category": "Ethereum L2 for onchain games",
+  "facts": {"pricing": "Free to deploy"},
+  "competitors": [
+    {"name": "Rival L2", "domain": "rival.xyz", "aliases": ["Rival"]},
+    "arcadechain.io"
+  ],
+  "not_confused_with": [{"name": "Northwind Traders", "terms": ["sample database"]}]
+}
