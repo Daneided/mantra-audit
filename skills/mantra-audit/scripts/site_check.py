@@ -329,6 +329,9 @@ def pricing_check(base, home, urls, results):
 def crawl(urls, n, results):
     issues = []
     for u in urls[:n]:
+        if not allowed(u):
+            issues.append({"url": u, "issue": "listed in the sitemap but on another host"})
+            continue
         status, final, headers, html = fetch(u)
         if status != 200:
             issues.append({"url": u, "issue": f"HTTP {status}"})
