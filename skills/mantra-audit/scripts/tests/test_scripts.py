@@ -100,6 +100,23 @@ class Units(unittest.TestCase):
         self.assertEqual(p.words, 4)
         self.assertEqual(p.h1, 1)
 
+    def test_fetch_stays_on_site(self):
+        site_check.SITE["host"] = "example.com"
+        self.assertFalse(site_check.allowed("file:///etc/passwd"))
+        self.assertFalse(site_check.allowed("http://127.0.0.1/admin"))
+        self.assertFalse(site_check.allowed("http://169.254.169.254/latest/meta-data"))
+        self.assertFalse(site_check.allowed("https://evil.test/x"))
+        self.assertEqual(site_check.fetch("file:///etc/passwd")[0], 0)
+
+    def test_gzip_bomb_capped(self):
+        import gzip, io
+        bomb = gzip.compress(b"0" * (site_check.MAX_BYTES * 4))
+
+        class R:
+            headers = {"Content-Encoding": "gzip"}
+            def read(self, n): return bomb[:n]
+        self.assertLessEqual(len(site_check.read_body(R())), site_check.MAX_BYTES)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,7 +12,7 @@
 | `og` | Missing og:title/description/image | Add them. Links shared in chats and communities render better |
 | `schema` | No JSON-LD | Organization + WebSite on the homepage; SoftwareApplication/Product with offers on pricing; FAQPage where there's a real FAQ |
 | `llms-txt` | No /llms.txt | A short Markdown summary: what the company does, who it's for, pricing, key links |
-| `sitemap` | Missing, empty or stale (newest lastmod > 90 days) | Generate it at build time with real lastmod dates |
+| `sitemap`, `sitemap-host` | Missing, empty, stale, or on another host (newest lastmod > 90 days) | Generate it at build time with real lastmod dates |
 | `pricing-text` | Pricing page has no price in plain text (only images, JS or "contact us") | Put at least a starting price in HTML text. AI quotes whatever it can read, often from an old third-party page |
 | `crawl` | Pages in the sitemap returning errors, noindex, or no canonical | Fix or remove from the sitemap |
 

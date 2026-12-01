@@ -6,8 +6,10 @@ Usage: python3 site_check.py example.com [--crawl 30] [--out audit/site-check.js
 Read-only: it sends ordinary GET requests, a few per AI user agent, and up to --crawl pages from the sitemap.
 """
 import argparse
-import gzip
+import ipaddress
 import json
+import socket
+import zlib
 import re
 import ssl
 import sys
@@ -110,16 +112,55 @@ class Page(HTMLParser):
 
 
 CTX = ssl.create_default_context()
+MAX_BYTES = 3_000_000
+SITE = {"host": ""}  # set in main(); every fetch must stay on this site or its subdomains
+
+
+def allowed(url):
+    """Only http(s), only the audited site and its subdomains, never private, loopback or link-local addresses."""
+    u = urlparse(url)
+    host = (u.hostname or "").lower()
+    root = SITE["host"].removeprefix("www.")
+    if u.scheme not in ("http", "https") or not host:
+        return False
+    if root and not (host == root or host.endswith("." + root)):
+        return False
+    try:
+        for info in socket.getaddrinfo(host, None):
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+    except (socket.gaierror, ValueError):
+        return False
+    return True
+
+
+class SafeRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not allowed(newurl):
+            raise urllib.error.HTTPError(newurl, 403, "redirect to a disallowed URL", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+OPENER = urllib.request.build_opener(urllib.request.HTTPSHandler(context=CTX), SafeRedirect)
+
+
+def read_body(r):
+    raw = r.read(MAX_BYTES)
+    if r.headers.get("Content-Encoding") == "gzip":
+        d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        raw = d.decompress(raw, MAX_BYTES)  # hard cap on decompressed size
+    return raw
 
 
 def fetch(url, ua=BROWSER_UA, timeout=15):
-    """Returns (status, final_url, headers, body_text). status 0 = network error."""
+    """Returns (status, final_url, headers, body_text). status 0 = network error or disallowed URL."""
+    if not allowed(url):
+        return 0, url, {}, "disallowed URL"
     req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept": "text/html,application/xhtml+xml,*/*;q=0.8", "Accept-Encoding": "gzip"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=CTX) as r:
-            raw = r.read(3_000_000)
-            if r.headers.get("Content-Encoding") == "gzip":
-                raw = gzip.decompress(raw)
+        with OPENER.open(req, timeout=timeout) as r:
+            raw = read_body(r)
             return r.status, r.geturl(), dict(r.headers), raw.decode(r.headers.get_content_charset() or "utf-8", "replace")
     except urllib.error.HTTPError as e:
         body = ""
@@ -234,10 +275,10 @@ def llms_check(base, results):
           f"/llms.txt found ({len(body.split())} words)" if is_text else "no /llms.txt (optional, but cheap and read by some agents)")
 
 
-def sitemap_urls(base, sitemaps, limit=2000):
-    queue = sitemaps or [urljoin(base, "/sitemap.xml")]
+def sitemap_urls(base, sitemaps, limit=2000, max_files=20):
+    queue = [u for u in (sitemaps or [urljoin(base, "/sitemap.xml")]) if allowed(u)]
     urls, lastmods, seen = [], [], set()
-    while queue and len(urls) < limit:
+    while queue and len(urls) < limit and len(seen) < max_files:
         sm = queue.pop(0)
         if sm in seen:
             continue
@@ -248,13 +289,17 @@ def sitemap_urls(base, sitemaps, limit=2000):
         locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", body)
         lastmods += re.findall(r"<lastmod>\s*([\d-]{10})", body)
         if "<sitemapindex" in body:
-            queue += locs
+            queue += [u for u in locs if allowed(u)]
         else:
-            urls += locs
+            urls += [u for u in locs if urlparse(u).scheme in ("http", "https")]
     return urls, lastmods
 
 
 def sitemap_check(base, sitemaps, results):
+    offsite = [u for u in sitemaps if not allowed(u)]
+    if sitemaps and len(offsite) == len(sitemaps):
+        check(results, "sitemap-host", "fail", "robots.txt points to a sitemap on another host: " + ", ".join(offsite[:3]))
+        sitemaps = []
     urls, lastmods = sitemap_urls(base, sitemaps)
     if not urls:
         check(results, "sitemap", "fail", "no sitemap found (robots.txt Sitemap: line or /sitemap.xml)")
@@ -269,7 +314,7 @@ def sitemap_check(base, sitemaps, results):
 def pricing_check(base, home, urls, results):
     cands = [u for u in urls if "pric" in u.lower()]
     if not cands and home:
-        cands = [urljoin(base, h) for h in home[0].links if "pric" in h.lower()]
+        cands = [u for u in (urljoin(base, h) for h in home[0].links if "pric" in h.lower()) if allowed(u)]
     if not cands:
         check(results, "pricing-text", "info", "no pricing page found (fine if pricing isn't public)")
         return
@@ -314,6 +359,7 @@ def main():
     a = ap.parse_args()
     base = a.domain if a.domain.startswith("http") else "https://" + a.domain
     base = base.rstrip("/") + "/"
+    SITE["host"] = (urlparse(base).hostname or "").lower()
     print(f"Checking {base}")
     results = []
     status, final, _, _ = fetch(base)
@@ -321,6 +367,7 @@ def main():
         print(f"error: could not reach {base}", file=sys.stderr)
         sys.exit(1)
     base = urljoin(final, "/")
+    SITE["host"] = (urlparse(base).hostname or SITE["host"]).lower()
     sitemaps = robots_checks(base, results)
     cdn_checks(base, results)
     home = page_checks(base, results)
